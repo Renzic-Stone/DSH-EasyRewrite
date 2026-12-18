@@ -534,7 +534,8 @@ console.log("[Part B.2] 严格 Hook 计数 Fiber 调度器运行时测试（#300
   } = mod.exports;
 
   // 构造模拟聊天快照
-  const node1 = { key: "u1", kind: "user", seq: 1, anchorSeq: 1, data: { kind: "user", seq: 1, content: [{ type: "text", text: "你好" }] } };
+  const quotedText = "> 引用内容\n\n你好";
+  const node1 = { key: "u1", kind: "user", seq: 1, anchorSeq: 1, data: { kind: "user", seq: 1, content: [{ type: "text", text: quotedText }] } };
   const node2 = { key: "a1", kind: "assistant", seq: 2, anchorSeq: 2, data: { kind: "assistant", seq: 2, content: [{ type: "text", text: "你好！" }] } };
   const chatSnap = {
     order: ["u1", "a1"],
@@ -577,8 +578,41 @@ console.log("[Part B.2] 严格 Hook 计数 Fiber 调度器运行时测试（#300
   }
 
   writePending("sess-27", null);
-  const outNormal = renderSubtree(ReactMock.createElement(UserBubbleView, baseBubbleProps), "slot-bubble");
+  const findBubble = (tree) => findInTree(tree, (n) => n.props?.className === "dsh-easyrewrite-bubble");
+  const renderBubble = (extraProps = {}) => renderSubtree(
+    ReactMock.createElement(UserBubbleView, { ...baseBubbleProps, ...extraProps }), "slot-bubble"
+  );
+
+  // UserText 工厂缺失、抛错或返回空值时保留纯文本。
+  assert.deepEqual(findBubble(renderBubble()).children, [quotedText]);
+  assert.deepEqual(findBubble(renderBubble({
+    renderFactorySlot: () => { throw new Error("UserText unavailable"); }
+  })).children, [quotedText]);
+  assert.deepEqual(findBubble(renderBubble({ renderFactorySlot: () => null })).children, [quotedText]);
+
+  const factoryCalls = [];
+  const renderFactorySlot = (name, owner) => {
+    factoryCalls.push({ name, owner });
+    return ReactMock.createElement("blockquote", {}, "引用内容");
+  };
+  const outDefaultFacts = renderBubble({ renderFactorySlot });
+  assert.deepEqual(factoryCalls.pop(), {
+    name: "conversation.user.text",
+    owner: { text: quotedText, facts: {}, interactive: false, ellipsis: false }
+  });
+  assert.equal(findBubble(outDefaultFacts).children[0].type, "blockquote");
+
+  const facts = { testFact: true };
+  Object.assign(baseBubbleProps, { facts, renderFactorySlot });
+  const outNormal = renderBubble();
   assert.ok(outNormal, "普通态 UserBubbleView 应正常渲染");
+  assert.deepEqual(factoryCalls, [{
+    name: "conversation.user.text",
+    owner: { text: quotedText, facts, interactive: false, ellipsis: false }
+  }]);
+  assert.equal(factoryCalls[0].owner.facts, facts);
+  assert.equal(findBubble(outNormal).children[0].type, "blockquote");
+  assert.deepEqual(findBubble(outNormal).children[0].children, ["引用内容"]);
 
   // 进入编辑态（触发 user-editing UI 与子组件 EditModelPicker）→ 退出编辑态
   const editTrigger = findInTree(outNormal, (n) => n.props?.title === "点击编辑" && typeof n.props?.onClick === "function");
@@ -586,12 +620,15 @@ console.log("[Part B.2] 严格 Hook 计数 Fiber 调度器运行时测试（#300
   editTrigger.props.onClick({ stopPropagation() {}, preventDefault() {}, target: dummyEl, currentTarget: dummyEl });
   const outEditing = renderSubtree(ReactMock.createElement(UserBubbleView, baseBubbleProps), "slot-bubble");
   assert.ok(findInTree(outEditing, (n) => n.props?.["data-dsh-easyrewrite"] === "user-editing"), "点击编辑后应进入 user-editing 编辑态且不抛 React #300");
+  assert.equal(findInTree(outEditing, (n) => n.type === "textarea").props.value, quotedText);
+  assert.equal(factoryCalls.length, 1, "编辑态不调用 UserText 工厂");
 
   const cancelBtn = findInTree(outEditing, (n) => n.type === "button" && typeof n.props?.onClick === "function" && JSON.stringify(n.children || "").includes("取消"));
   assert.ok(cancelBtn, "编辑态应渲染取消按钮");
   cancelBtn.props.onClick({ stopPropagation() {}, preventDefault() {} });
   const outBackNormal = renderSubtree(ReactMock.createElement(UserBubbleView, baseBubbleProps), "slot-bubble");
   assert.ok(outBackNormal, "取消编辑退回普通态时不应抛 React #300/#310");
+  assert.equal(factoryCalls.length, 2);
 
   writePending("sess-27", { type: "recall", targetKey: "u1", targetSeq: 1, visualMode: "minimal" });
   const outHidden = renderSubtree(ReactMock.createElement(UserBubbleView, baseBubbleProps), "slot-bubble");
@@ -600,10 +637,13 @@ console.log("[Part B.2] 严格 Hook 计数 Fiber 调度器运行时测试（#300
   writePending("sess-27", { type: "recall", targetKey: "u1", targetSeq: 1, visualMode: "simple" });
   const outSimple = renderSubtree(ReactMock.createElement(UserBubbleView, baseBubbleProps), "slot-bubble");
   assert.ok(outSimple, "simple pendingMine 时 UserBubbleView 应返回占位且不抛 React #300");
+  assert.equal(factoryCalls.length, 2, "撤回待定态不调用 UserText 工厂");
 
   writePending("sess-27", null);
   const outRestored = renderSubtree(ReactMock.createElement(UserBubbleView, baseBubbleProps), "slot-bubble");
   assert.ok(outRestored, "取消撤回恢复正常态时 UserBubbleView 不应抛 React #310");
+  assert.equal(factoryCalls.length, 3);
+  console.log("✓ UserText 工厂正常渲染、facts 传递、异常回退及编辑/撤回状态切换通过");
 
   // 测试 2：useChat / useSession / useInput 在挂载期动态切换（Hook Gate 隔离验证）
   for (const variant of [
