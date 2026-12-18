@@ -1524,13 +1524,27 @@ import { countContentAfter, statOnlyUser } from "../other/helpers.js";
       var hasTextContent = typeof text === "string" && text.trim().length > 0;
       var hasAttachments = msgImages.length > 0 || msgFiles.length > 0;
       var shouldRenderBubble = hasTextContent || !hasAttachments;
+      var bubbleContent = text || L.emptyMsg;
+      if (shouldRenderBubble && text && typeof props.renderFactorySlot === "function") {
+        try {
+          var userTextEl = props.renderFactorySlot("conversation.user.text", {
+            text: text,
+            facts: props.facts || {},
+            interactive: false,
+            ellipsis: false
+          });
+          if (userTextEl !== undefined && userTextEl !== null) bubbleContent = userTextEl;
+        } catch (e) {
+          log("warn", "bubble", "renderFactorySlot 用户文本渲染异常", { err: String(e && e.message ? e.message : e) });
+        }
+      }
 
       return React.createElement(
         "div", { style: rowStyle, "data-dsh-easyrewrite": "user", "data-preview-size": pSize, "data-time-hover-root": true },
         renderMessageAttachmentsCompat(pc, props, pSize),
         shouldRenderBubble ? React.createElement(
           "div", { className: "dsh-easyrewrite-bubble", style: bubbleStyle, onClick: onBubbleClick, title: L.clickEdit },
-          text || L.emptyMsg
+          bubbleContent
         ) : null,
         confirming
           ? React.createElement(ConfirmCapsule, {
