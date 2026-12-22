@@ -2,7 +2,7 @@ import * as React from "react";
 import { IconChevronLeftOutline, IconChevronRightOutline } from "../../core/icons.js";
 import { useUILocaleDict } from "../../core/i18n.js";
 import { log } from "../../core/log.js";
-import { serviceRefs, getUiWorkspace } from "../../core/services.js";
+import { serviceRefs, getUiWorkspace, getSessionAgentPreset } from "../../core/services.js";
 import { safeOpenSession } from "../recall/safe-session.js";
 import { familyOfSession } from "../../core/session.js";
 import { getChatSnapshot, hasChatSnapshot, pagerEnabled, pagerConfirmEnabled } from "../../core/constants.js";
@@ -65,12 +65,11 @@ import { stageOutgoingFiles, stageBottomDraftFiles } from "../bubble/attachments
       return false;
     }
 
-    /** 在原会话所属的同一个工作区下创建全新空白子会话（用于首条消息无前置闭合边界时的撤回/重编辑）。
-     * 优先使用 DSH 0.2 官方标准接口 ctxSessions.create({ workspaceId })，降级使用 getUiWorkspace().connectWorkspace(wsId)。
-     */
+    /** 在原会话所在工作区创建空白会话，并在 DSH 支持时保留原会话的 Agent 预设。 */
     async function createBlankChildSession(sessionId, props) {
       var wsId = null;
       var cwd = null;
+      var agentPreset = getSessionAgentPreset(props && props.ctxSessions, sessionId);
       try {
         if (props && props.ctxWorkspaces && typeof props.ctxWorkspaces.list === "object" && typeof props.ctxWorkspaces.list.getSnapshot === "function") {
           var wsList = props.ctxWorkspaces.list.getSnapshot();
@@ -107,9 +106,10 @@ import { stageOutgoingFiles, stageBottomDraftFiles } from "../bubble/attachments
       if (props && props.ctxSessions && typeof props.ctxSessions.create === "function") {
         try {
           var createOpts = wsId ? { workspaceId: wsId } : (cwd ? { cwd: cwd } : {});
+          if (agentPreset) createOpts.agentPreset = agentPreset;
           var createdId = await props.ctxSessions.create(createOpts);
           if (typeof createdId === "string" && createdId.length > 0) {
-            log("info", "reset", "通过 ctxSessions.create 创建空白会话成功", { sessionId: sessionId, newId: createdId, wsId: wsId });
+            log("info", "reset", "通过 ctxSessions.create 创建空白会话成功", { sessionId: sessionId, newId: createdId, wsId: wsId, agentPreset: agentPreset });
             return createdId;
           }
         } catch (eCreate) {
@@ -124,9 +124,11 @@ import { stageOutgoingFiles, stageBottomDraftFiles } from "../bubble/attachments
         : ((props && props.ctxWorkspaces && typeof props.ctxWorkspaces.connectWorkspace === "function") ? props.ctxWorkspaces : null);
       if (wsId && wsConnector) {
         try {
-          var connectedId = await wsConnector.connectWorkspace(wsId);
+          var connectedId = agentPreset
+            ? await wsConnector.connectWorkspace(wsId, { agentPreset: agentPreset })
+            : await wsConnector.connectWorkspace(wsId);
           if (typeof connectedId === "string" && connectedId.length > 0) {
-            log("info", "reset", "通过 connectWorkspace 创建空白会话成功", { sessionId: sessionId, newId: connectedId, wsId: wsId });
+            log("info", "reset", "通过 connectWorkspace 创建空白会话成功", { sessionId: sessionId, newId: connectedId, wsId: wsId, agentPreset: agentPreset });
             return connectedId;
           }
         } catch (eConn) {

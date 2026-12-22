@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { join, dirname } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { calcBtnRowMinWidth, editWidthFor } from "../src/features/bubble/width.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -107,8 +107,7 @@ assert.ok(viewSrc2.includes("curItem.file = resolvedFile"), "view.js enterEdit �
 assert.ok(viewSrc2.includes("fallbackFile instanceof File"), "view.js confirmEdit 必须具备同步兜底拉取 File 保证，防止快速点击时遗漏附件");
 
 // 逻辑模拟：测试 resolveAttachmentFile 在模拟 session.readAttachment 下的行为
-import { pathToFileURL } from "node:url";
-const { resolveAttachmentFile } = await import(pathToFileURL(join(root, "src", "core", "services.js")).href);
+const { resolveAttachmentFile, getSessionAgentPreset } = await import(pathToFileURL(join(root, "src", "core", "services.js")).href);
 const mockData = new TextEncoder().encode("hello test file");
 const mockSession = {
   readAttachment: async (id) => ({
@@ -384,6 +383,28 @@ assert.ok(settingsCardSrcForT14.includes("useVersionFamilies"), "EasyRewriteSett
 assert.ok(settingsCardSrcForT14.includes("restoreSessionVersion"), "EasyRewriteSettingsCard 必须使用 restoreSessionVersion");
 
 console.log("✓ 设置页版本家族功能全链路契约验证通过");
+
+// =========================================================================
+// [Test 15] 新建空白会话时保留原会话的 Agent 预设
+// =========================================================================
+console.log("[Test 15] 验证空白子会话创建时保留 Agent 预设...");
+assert.equal(getSessionAgentPreset({
+  binding: () => ({ session: { projections: { faceOf: (key) => ({ getSnapshot: () => key === "agentPreset" ? "cordis" : null }) } } }),
+}, "test-sess"), "cordis", "应从实时会话投影读取创造模式 ID");
+assert.equal(getSessionAgentPreset({
+  binding: () => ({ session: { projections: { faceOf: () => ({ getSnapshot: () => null }) } } }),
+  list: { getSnapshot: () => ({ byId: { "test-sess": { projectionValues: { agentPreset: "ptc" } } } }) },
+}, "test-sess"), "ptc", "实时投影没有模式时，应回退到会话列表投影");
+assert.equal(getSessionAgentPreset({
+  binding: () => undefined,
+  list: { getSnapshot: () => ({ byId: { "test-sess": { projectionValues: { agentPreset: null } } } }) },
+}, "test-sess"), null, "未记录模式时应继续使用 DSH 默认设置");
+
+const pagerPresetSrc = await readFile(join(root, "src", "features", "history", "pager.js"), "utf8");
+assert.ok(pagerPresetSrc.includes("getSessionAgentPreset(props && props.ctxSessions, sessionId)"), "空白子会话创建时必须读取原会话模式");
+assert.ok(pagerPresetSrc.includes("createOpts.agentPreset = agentPreset"), "SessionController.create 必须接收原会话模式");
+assert.ok(pagerPresetSrc.includes("wsConnector.connectWorkspace(wsId, { agentPreset: agentPreset })"), "connectWorkspace 降级路径必须接收原会话模式");
+console.log("✓ 空白子会话会保留原会话模式，旧版缺少投影时保持默认行为");
 
 console.log("\n======================================");
 console.log("✔ 社区 PR & Issue 改进自研融合专项测试全部通过！");
