@@ -518,3 +518,28 @@ export function createModelSel(ctx) {
     }
   };
 }
+
+/** 读取会话记录的 Agent 预设；旧版 DSH 未提供该字段时返回 null。 */
+export function getSessionAgentPreset(ctxSessions, sessionId) {
+  if (!ctxSessions || !sessionId) return null;
+  try {
+    if (typeof ctxSessions.binding === "function") {
+      var binding = ctxSessions.binding(sessionId);
+      var session = binding && binding.session;
+      var projections = session && session.projections;
+      if (projections && typeof projections.faceOf === "function") {
+        var preset = projections.faceOf("agentPreset").getSnapshot();
+        if (typeof preset === "string" && preset.length > 0) return preset;
+      }
+    }
+  } catch (eBinding) { /* 绑定信息不可用时，改从会话列表读取。 */ }
+  try {
+    if (ctxSessions.list && typeof ctxSessions.list.getSnapshot === "function") {
+      var snapshot = ctxSessions.list.getSnapshot();
+      var row = snapshot && snapshot.byId && snapshot.byId[sessionId];
+      var listedPreset = row && row.projectionValues && row.projectionValues.agentPreset;
+      if (typeof listedPreset === "string" && listedPreset.length > 0) return listedPreset;
+    }
+  } catch (eList) { /* 旧版 DSH 可能没有 Agent 预设投影。 */ }
+  return null;
+}
