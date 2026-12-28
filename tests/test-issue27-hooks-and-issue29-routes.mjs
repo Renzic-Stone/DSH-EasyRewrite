@@ -581,7 +581,11 @@ console.log("[Part B.2] 严格 Hook 计数 Fiber 调度器运行时测试（#300
   assert.ok(outNormal, "普通态 UserBubbleView 应正常渲染");
 
   // 进入编辑态（触发 user-editing UI 与子组件 EditModelPicker）→ 退出编辑态
-  const editTrigger = findInTree(outNormal, (n) => n.props?.title === "点击编辑" && typeof n.props?.onClick === "function");
+  const bubble = findInTree(outNormal, n => n.props?.className === 'dsh-easyrewrite-bubble');
+  assert.ok(bubble);
+  assert.equal(bubble.props.onClick, undefined);
+  assert.equal(bubble.props.title, undefined);
+  const editTrigger = findInTree(outNormal, n => n.props?.['data-dsh-easyrewrite'] === 'edit-key');
   assert.ok(editTrigger, "应渲染点击编辑触发节点");
   editTrigger.props.onClick({ stopPropagation() {}, preventDefault() {}, target: dummyEl, currentTarget: dummyEl });
   const outEditing = renderSubtree(ReactMock.createElement(UserBubbleView, baseBubbleProps), "slot-bubble");
@@ -602,6 +606,11 @@ console.log("[Part B.2] 严格 Hook 计数 Fiber 调度器运行时测试（#300
   assert.ok(cancelBtn, "编辑态应渲染取消按钮");
   cancelBtn.props.onClick({ stopPropagation() {}, preventDefault() {} });
   const outBackNormal = renderSubtree(ReactMock.createElement(UserBubbleView, baseBubbleProps), "slot-bubble");
+  globalThis.localStorage.setItem('dsh-easyrewrite:rewriteOnClick', '1');
+  const clickMode = renderSubtree(ReactMock.createElement(UserBubbleView, baseBubbleProps), 'slot-bubble');
+  assert.ok(findInTree(clickMode, n => n.props?.title === '点击编辑' && typeof n.props.onClick === 'function'));
+  assert.ok(!findInTree(clickMode, n => n.props?.['data-dsh-easyrewrite'] === 'edit-key'));
+  globalThis.localStorage.removeItem('dsh-easyrewrite:rewriteOnClick');
   assert.ok(outBackNormal, "取消编辑退回普通态时不应抛 React #300/#310");
 
   writePending("sess-27", { type: "recall", targetKey: "u1", targetSeq: 1, visualMode: "minimal" });

@@ -1547,7 +1547,12 @@ import { countContentAfter, statOnlyUser } from "../other/helpers.js";
         "div", { style: rowStyle, "data-dsh-easyrewrite": "user", "data-preview-size": pSize, "data-time-hover-root": true },
         renderMessageAttachmentsCompat(pc, props, pSize),
         shouldRenderBubble ? React.createElement(
-          "div", { className: "dsh-easyrewrite-bubble", style: bubbleStyle, onClick: onBubbleClick, title: L.clickEdit },
+          "div", {
+            className: "dsh-easyrewrite-bubble",
+            style: rewriteOnClick() ? bubbleStyle : { ...bubbleStyle, cursor: "text", userSelect: "text" },
+            onClick: rewriteOnClick() ? onBubbleClick : undefined,
+            title: rewriteOnClick() ? L.clickEdit : undefined,
+          },
           text || L.emptyMsg
         ) : null,
         confirming
@@ -1722,10 +1727,11 @@ import { countContentAfter, statOnlyUser } from "../other/helpers.js";
                     }
                   }, iconImg(ICONS.recall, L.recall), "recall-key"),
               // 编辑键：rewrite 关闭时显示（与撤回键同时）
-              rewriteOnClick() ? null : actionButton("编辑", "编辑", function (e) {
+              rewriteOnClick() ? null : actionButton(L.clickEdit, L.clickEdit, function (e) {
                 e.stopPropagation();
-                enterEdit(e.currentTarget ? e.currentTarget.offsetWidth : 0);
-              }, iconImg(ICONS.edit, "编辑")),
+                const bubble = e.currentTarget?.closest?.('[data-dsh-easyrewrite="user"]')?.querySelector?.('.dsh-easyrewrite-bubble');
+                enterEdit(bubble?.offsetWidth || 0, bubble?.offsetHeight || 0);
+              }, iconImg(ICONS.edit, L.clickEdit), 'edit-key'),
               React.createElement(CopyButton, { text: text })
             )
       );
