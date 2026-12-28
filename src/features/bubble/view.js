@@ -131,6 +131,7 @@ import { countContentAfter, statOnlyUser } from "../other/helpers.js";
       var setEditImages = sEditImgs[1];
       var editImagesRef = React.useRef([]); // 渲染期镜像（异步回调读取最新集合，同 draftRef 模式）
       editImagesRef.current = editImages;
+      var imagePickerRef = React.useRef(null);
       var editRestoredRef = React.useRef(false); // 刷新恢复每挂载只跑一次
       var hadEditPendingAtMount = React.useRef(false); // 挂载瞬间是否已带编辑待定（区分"恢复"与"正常进入编辑"）
       if (hadEditPendingAtMount.current === false && pending && pending.type === "edit" && pending.targetKey === myKey) hadEditPendingAtMount.current = true;
@@ -1145,6 +1146,27 @@ import { countContentAfter, statOnlyUser } from "../other/helpers.js";
             document.head.appendChild(dzSt);
           }
         } catch (eDzSt) { /* ignore */ }
+        function addEditImages(imgFiles) {
+          var pImgs = createDraftImagesCompat(imgFiles, sessionId);
+          if (pImgs && pImgs.length > 0) {
+            var newItems = pImgs.map(function(im, idx) { return { id: im.id, url: im.previewUrl, dataUrl: null, file: imgFiles[idx] }; });
+            setEditImages(function(prev) { var nxt = prev.concat(newItems); editImagesRef.current = nxt; syncEditImgsToPending(nxt); return nxt; });
+            imgFiles.forEach(function (f, fIdx) {
+              var targetItem = newItems[fIdx];
+              if (targetItem) {
+                fileToDataUrl(f).then(function (du) {
+                  setEditImages(function (prev2) {
+                    if (!prev2.some(x => x.id === targetItem.id)) return prev2;
+                    var nxt2 = prev2.map(function (x) { return x.id === targetItem.id ? Object.assign({}, x, { dataUrl: du }) : x; });
+                    editImagesRef.current = nxt2;
+                    syncEditImgsToPending(nxt2);
+                    return nxt2;
+                  });
+                }).catch(function () { /* ignore */ });
+              }
+            });
+          }
+        }
         var safetyW = calcBtnRowMinWidth(L.cancel, L.confirm);
         var editBoxW = editWidthFor(editMode, editText, bubbleInitSize.w, safetyW);
         var lineCount = (editText.match(/\n/g) || []).length + 1;
@@ -1179,7 +1201,7 @@ import { countContentAfter, statOnlyUser } from "../other/helpers.js";
           maxHeight: "70vh",
           overflowY: "auto"
         };
-        var btnRowStyle = { display: "flex", justifyContent: "flex-end", gap: "8px" };
+        var btnRowStyle = { display: "flex", alignItems: "center", flexWrap: "wrap", gap: "8px" };
         var primaryBtnStyle = {
           border: "none",
           background: "var(--dsw-static-deepseek-500, #4d6bfe)",
@@ -1460,31 +1482,27 @@ import { countContentAfter, statOnlyUser } from "../other/helpers.js";
                   }
                   if (imgFiles.length > 0) {
                     e.preventDefault();
-                    var pImgs = createDraftImagesCompat(imgFiles, sessionId);
-                    if (pImgs && pImgs.length > 0) {
-                      var newItems = pImgs.map(function(im, idx) { return { id: im.id, url: im.previewUrl, dataUrl: null, file: imgFiles[idx] }; });
-                      setEditImages(function(prev) { var nxt = prev.concat(newItems); editImagesRef.current = nxt; syncEditImgsToPending(nxt); return nxt; });
-                      imgFiles.forEach(function (f, fIdx) {
-                        var targetItem = newItems[fIdx];
-                        if (targetItem) {
-                          fileToDataUrl(f).then(function (du) {
-                            targetItem.dataUrl = du;
-                            setEditImages(function (prev2) {
-                              var nxt2 = prev2.map(function (x) { return x.id === targetItem.id ? Object.assign({}, x, { dataUrl: du }) : x; });
-                              editImagesRef.current = nxt2;
-                              syncEditImgsToPending(nxt2);
-                              return nxt2;
-                            });
-                          }).catch(function () { /* ignore */ });
-                        }
-                      });
-                    }
+                    addEditImages(imgFiles);
                   }
                 } catch (pe) { /* ignore */ }
               },
             }),
             React.createElement(
               "div", { style: btnRowStyle },
+              React.createElement("input", {
+                ref: imagePickerRef, type: "file", hidden: true, multiple: true, accept: "image/*",
+                onClick: e => e.stopPropagation(),
+                onChange: function (e) {
+                  var files = Array.from(e.currentTarget.files || []).filter(f => isImageMediaType(f.type) || (!f.type && isImageFileName(f.name)));
+                  e.currentTarget.value = "";
+                  if (files.length) addEditImages(files);
+                }
+              }),
+              React.createElement("button", {
+                type: "button", title: L.addImages, "aria-label": L.addImages,
+                style: { ...ghostBtnStyle, padding: 0, width: 28, minWidth: 28, height: 28, fontSize: 20 },
+                onClick: function (e) { e.stopPropagation(); imagePickerRef.current?.click(); }
+              }, "+"),
               (props.modelDirectories || getModelDirectories()) ? React.createElement(EditModelPicker, { sessionId: sessionId, modelDirectories: props.modelDirectories || getModelDirectories(), selection: editSel, onChange: setEditSel }) : null,
               React.createElement(
                 "div", { style: { display: "flex", gap: "8px", marginLeft: "auto" } },

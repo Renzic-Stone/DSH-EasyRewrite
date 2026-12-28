@@ -1,3 +1,4 @@
+import { FloatingPanel } from "../../core/floating-panel.js";
 import * as React from "react";
 import { IconChevronLeftOutline, IconChevronRightOutline } from "../../core/icons.js";
 import { useUILocaleDict } from "../../core/i18n.js";
@@ -435,20 +436,21 @@ import { stageOutgoingFiles, stageBottomDraftFiles } from "../bubble/attachments
           "aria-label": L.pagerNext,
           onClick: function () { requestGo(index + 1); }
         }, React.createElement(IconChevronRightOutline, null)),
-        pendingTargetIndex !== null ? React.createElement("span", {
+        pendingTargetIndex !== null ? React.createElement(FloatingPanel, {
+          role: "group", dismiss: setPendingTargetIndex,
           "data-dsh-easyrewrite": "pager-confirm-capsule",
           style: {
             display: "inline-flex",
             alignItems: "center",
             gap: "6px",
-            marginLeft: "6px",
-            padding: "2px 8px",
-            borderRadius: "999px",
-            background: "var(--dsw-alias-interactive-bg-hover, rgba(128,128,128,0.14))",
+            flexWrap: "wrap",
+            padding: "5px 8px",
+            borderRadius: "16px",
+            background: "var(--dsw-alias-bg-layer-2, Canvas)",
             border: "1px solid var(--dsw-alias-border-l2, rgba(128,128,128,0.28))",
             fontSize: "12px",
             color: "var(--dsw-alias-label-primary)",
-            whiteSpace: "nowrap"
+            whiteSpace: "normal", overflowWrap: "anywhere"
           }
         },
           React.createElement("span", null, (L.pagerSwitchAsk || "切至 v{ver}？").replace("{ver}", formatVersionTag(pendingTargetIndex))),

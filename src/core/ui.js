@@ -1,3 +1,4 @@
+import * as Primitives from "@deepseek-ai/dsh-client-ui-primitives";
 import * as React from "react";
 import { IconCheckOutline, IconCopyOutline } from "./icons.js";
 import { useUILocaleDict } from "./i18n.js";
@@ -487,11 +488,17 @@ import { handleAttachmentDragStart, handleAttachmentDragEnd } from "../features/
       });
     }
 
+    function actionTooltip(label, control) {
+      return Primitives.Tooltip
+        ? React.createElement(Primitives.Tooltip, { label, side: "bottom", portal: true, delayMs: 300 }, control)
+        : control;
+    }
+
     function actionButton(title, ariaLabel, onClick, children, dataAttr) {
       var bs = 34;
-      return React.createElement("button", {
+      return actionTooltip(title, React.createElement("button", {
         type: "button",
-        title: title,
+        title: Primitives.Tooltip ? undefined : title,
         "aria-label": ariaLabel,
         "data-dsh-easyrewrite": dataAttr || undefined,
         style: {
@@ -509,7 +516,7 @@ import { handleAttachmentDragStart, handleAttachmentDragEnd } from "../features/
         onMouseEnter: function (e) { e.currentTarget.style.background = "var(--dsw-alias-interactive-bg-hover, rgba(128,128,128,0.1))"; },
         onMouseLeave: function (e) { e.currentTarget.style.background = "transparent"; },
         onClick: onClick
-      }, children);
+      }, children));
     }
 
 
@@ -543,9 +550,10 @@ import { handleAttachmentDragStart, handleAttachmentDragEnd } from "../features/
           navigator.clipboard.writeText(text).then(done, function () { legacyCopy(text); done(); });
         } else { legacyCopy(text); done(); }
       }
-      return React.createElement("button", {
+      var label = copied ? L.copied : L.copy;
+      return actionTooltip(label, React.createElement("button", {
         type: "button",
-        title: copied ? L.copied : L.copy,
+        title: Primitives.Tooltip ? undefined : label,
         "aria-label": L.copy,
         style: {
           border: "none",
@@ -564,7 +572,7 @@ import { handleAttachmentDragStart, handleAttachmentDragEnd } from "../features/
         onClick: function (e) { e.stopPropagation(); copy(); }
       }, copied
         ? React.createElement(IconCheckOutline, { size: 14 })
-        : React.createElement(IconCopyOutline, { size: 14 }));
+        : React.createElement(IconCopyOutline, { size: 14 })));
     }
 
     /** clipboard API 不可用时的回退复制。 */

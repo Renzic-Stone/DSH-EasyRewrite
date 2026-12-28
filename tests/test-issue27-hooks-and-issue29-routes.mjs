@@ -587,6 +587,17 @@ console.log("[Part B.2] 严格 Hook 计数 Fiber 调度器运行时测试（#300
   const outEditing = renderSubtree(ReactMock.createElement(UserBubbleView, baseBubbleProps), "slot-bubble");
   assert.ok(findInTree(outEditing, (n) => n.props?.["data-dsh-easyrewrite"] === "user-editing"), "点击编辑后应进入 user-editing 编辑态且不抛 React #300");
 
+  const picker = findInTree(outEditing, n => n.type === 'input' && n.props?.accept === 'image/*');
+  const addImages = findInTree(outEditing, n => n.type === 'button' && n.props?.['aria-label'] === '添加图片');
+  assert.ok(picker?.props.multiple && addImages, '编辑态应提供可多选的图片入口');
+  let opened = 0;
+  picker.props.ref.current = { click() { opened++; } };
+  addImages.props.onClick({ stopPropagation() {} });
+  assert.equal(opened, 1);
+  const input = { value: 'ignored.txt', files: [{ name: 'ignored.txt', type: 'text/plain' }] };
+  picker.props.onChange({ currentTarget: input });
+  assert.equal(input.value, '', '允许再次选择相同文件');
+
   const cancelBtn = findInTree(outEditing, (n) => n.type === "button" && typeof n.props?.onClick === "function" && JSON.stringify(n.children || "").includes("取消"));
   assert.ok(cancelBtn, "编辑态应渲染取消按钮");
   cancelBtn.props.onClick({ stopPropagation() {}, preventDefault() {} });
