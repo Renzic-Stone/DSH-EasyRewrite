@@ -304,11 +304,13 @@ import { stageOutgoingFiles, stageBottomDraftFiles } from "../bubble/attachments
           for (var oi = order.length - 1; oi >= 0; oi--) {
             var nd = snapshot.nodes.get(order[oi]);
             if (nd && nd.kind === "turn-tail") {
-              if (nd.data && nd.data.closing && nd.data.closing.finalNode) {
-                isLastTail = nd.data.closing.finalNode.messageId === props.messageId;
-              } else if (props && props.messageId) {
-                isLastTail = (nd.messageId === props.messageId) || (nd.data && nd.data.messageId === props.messageId);
-              }
+              // Incomplete/interrupted tails do not mount assistant-actions. Keep
+              // looking for the preceding tail that actually owns an action row.
+              const id = nd.data && Object.hasOwn(nd.data, "closing")
+                ? nd.data.closing?.finalNode?.messageId
+                : nd.messageId ?? nd.data?.messageId;
+              if (id == null) continue;
+              isLastTail = id === props.messageId;
               break;
             } else if (nd && (nd.kind === "assistant" || nd.kind === "bot")) {
               var mId = (nd.data && nd.data.messageId) || nd.messageId || nd.id;
