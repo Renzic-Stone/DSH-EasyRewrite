@@ -9,6 +9,23 @@ const bundleCode = fs.readFileSync(bundlePath, 'utf-8');
 
 console.log('--- 开始测试：DSH 0.1.7 翻页器与跨版本会话切换专项测试 ---');
 
+// Exercise the source decision against synthetic action rows; never restore a vault.
+{
+  const source = fs.readFileSync(path.resolve(__dirname, '../src/features/history/pager.js'), 'utf8');
+  const start = source.indexOf('var isLastTail = false;');
+  const end = source.indexOf('React.useEffect', start);
+  assert.ok(start >= 0 && end > start);
+  const visible = new Function('snapshot', 'props', source.slice(start, end) + '\nreturn isLastTail;');
+  const matches = (...rows) => visible({order: [...rows.keys()], nodes: new Map(rows.entries())}, {messageId: 'previous'});
+  const tail = messageId => ({kind: 'turn-tail', data: {closing: {finalNode: {messageId}}}});
+  const previous = tail('previous');
+  assert.equal(matches(previous, {kind: 'turn-tail', data: {closing: null}}), true);
+  assert.equal(matches(previous, tail(undefined)), true);
+  assert.equal(matches(previous, tail('latest')), false);
+  assert.equal(matches({kind: 'turn-tail', messageId: 'previous'}), true);
+  assert.equal(matches(tail(undefined)), false);
+}
+
 // =========================================================================
 // [Test 1] 静态特征与版本上限检测
 // =========================================================================
