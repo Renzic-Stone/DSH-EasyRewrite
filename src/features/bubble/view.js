@@ -1,5 +1,5 @@
 import * as React from "react";
-import { IconCheckOutline, IconChevronLeftOutline, IconChevronRightOutline, ICONS } from "../../core/icons.js";
+import { IconCheckOutline, IconChevronLeftOutline, IconChevronRightOutline } from "../../core/icons.js";
 import { useUILocaleDict } from "../../core/i18n.js";
 import { renderWithChatAndInputGate } from "../../core/hook-gates.js";
 import { log } from "../../core/log.js";
@@ -11,8 +11,8 @@ import {
   renderMessageAttachmentsCompat,
   FileCardView,
   renderFileTypeIcon,
-  iconImg,
   actionButton,
+  userActionIcon,
   pad2,
   formatClock,
   CopyButton
@@ -131,6 +131,7 @@ import { countContentAfter, statOnlyUser } from "../other/helpers.js";
       var setEditImages = sEditImgs[1];
       var editImagesRef = React.useRef([]); // 渲染期镜像（异步回调读取最新集合，同 draftRef 模式）
       editImagesRef.current = editImages;
+      var imagePickerRef = React.useRef(null);
       var editRestoredRef = React.useRef(false); // 刷新恢复每挂载只跑一次
       var hadEditPendingAtMount = React.useRef(false); // 挂载瞬间是否已带编辑待定（区分"恢复"与"正常进入编辑"）
       if (hadEditPendingAtMount.current === false && pending && pending.type === "edit" && pending.targetKey === myKey) hadEditPendingAtMount.current = true;
@@ -786,7 +787,7 @@ import { countContentAfter, statOnlyUser } from "../other/helpers.js";
         lineHeight: "calc(22px + var(--dsh-content-font-delta, 0px))",
         color: "var(--dsw-alias-label-primary, inherit)"
       };
-      var actionsStyle = { display: "flex", gap: "2px", alignItems: "center" };
+      var actionsStyle = { display: "flex", gap: "8px", alignItems: "center", height: "calc(28px + var(--dsh-content-font-delta, 0px))" };
 
       // 撤回待定且为本消息：按视觉模式显示（数据未变，仅显示层）
       var pendingMine = pending && pending.type === "recall" && pending.targetKey === myKey;
@@ -1145,6 +1146,27 @@ import { countContentAfter, statOnlyUser } from "../other/helpers.js";
             document.head.appendChild(dzSt);
           }
         } catch (eDzSt) { /* ignore */ }
+        function addEditImages(imgFiles) {
+          var pImgs = createDraftImagesCompat(imgFiles, sessionId);
+          if (pImgs && pImgs.length > 0) {
+            var newItems = pImgs.map(function(im, idx) { return { id: im.id, url: im.previewUrl, dataUrl: null, file: imgFiles[idx] }; });
+            setEditImages(function(prev) { var nxt = prev.concat(newItems); editImagesRef.current = nxt; syncEditImgsToPending(nxt); return nxt; });
+            imgFiles.forEach(function (f, fIdx) {
+              var targetItem = newItems[fIdx];
+              if (targetItem) {
+                fileToDataUrl(f).then(function (du) {
+                  setEditImages(function (prev2) {
+                    if (!prev2.some(x => x.id === targetItem.id)) return prev2;
+                    var nxt2 = prev2.map(function (x) { return x.id === targetItem.id ? Object.assign({}, x, { dataUrl: du }) : x; });
+                    editImagesRef.current = nxt2;
+                    syncEditImgsToPending(nxt2);
+                    return nxt2;
+                  });
+                }).catch(function () { /* ignore */ });
+              }
+            });
+          }
+        }
         var safetyW = calcBtnRowMinWidth(L.cancel, L.confirm);
         var editBoxW = editWidthFor(editMode, editText, bubbleInitSize.w, safetyW);
         var lineCount = (editText.match(/\n/g) || []).length + 1;
@@ -1179,7 +1201,7 @@ import { countContentAfter, statOnlyUser } from "../other/helpers.js";
           maxHeight: "70vh",
           overflowY: "auto"
         };
-        var btnRowStyle = { display: "flex", justifyContent: "flex-end", gap: "8px" };
+        var btnRowStyle = { display: "flex", alignItems: "center", flexWrap: "wrap", gap: "8px" };
         var primaryBtnStyle = {
           border: "none",
           background: "var(--dsw-static-deepseek-500, #4d6bfe)",
@@ -1460,31 +1482,27 @@ import { countContentAfter, statOnlyUser } from "../other/helpers.js";
                   }
                   if (imgFiles.length > 0) {
                     e.preventDefault();
-                    var pImgs = createDraftImagesCompat(imgFiles, sessionId);
-                    if (pImgs && pImgs.length > 0) {
-                      var newItems = pImgs.map(function(im, idx) { return { id: im.id, url: im.previewUrl, dataUrl: null, file: imgFiles[idx] }; });
-                      setEditImages(function(prev) { var nxt = prev.concat(newItems); editImagesRef.current = nxt; syncEditImgsToPending(nxt); return nxt; });
-                      imgFiles.forEach(function (f, fIdx) {
-                        var targetItem = newItems[fIdx];
-                        if (targetItem) {
-                          fileToDataUrl(f).then(function (du) {
-                            targetItem.dataUrl = du;
-                            setEditImages(function (prev2) {
-                              var nxt2 = prev2.map(function (x) { return x.id === targetItem.id ? Object.assign({}, x, { dataUrl: du }) : x; });
-                              editImagesRef.current = nxt2;
-                              syncEditImgsToPending(nxt2);
-                              return nxt2;
-                            });
-                          }).catch(function () { /* ignore */ });
-                        }
-                      });
-                    }
+                    addEditImages(imgFiles);
                   }
                 } catch (pe) { /* ignore */ }
               },
             }),
             React.createElement(
               "div", { style: btnRowStyle },
+              React.createElement("input", {
+                ref: imagePickerRef, type: "file", hidden: true, multiple: true, accept: "image/*",
+                onClick: e => e.stopPropagation(),
+                onChange: function (e) {
+                  var files = Array.from(e.currentTarget.files || []).filter(f => isImageMediaType(f.type) || (!f.type && isImageFileName(f.name)));
+                  e.currentTarget.value = "";
+                  if (files.length) addEditImages(files);
+                }
+              }),
+              React.createElement("button", {
+                type: "button", title: L.addImages, "aria-label": L.addImages,
+                style: { ...ghostBtnStyle, padding: 0, width: 28, minWidth: 28, height: 28, fontSize: 20 },
+                onClick: function (e) { e.stopPropagation(); imagePickerRef.current?.click(); }
+              }, "+"),
               (props.modelDirectories || getModelDirectories()) ? React.createElement(EditModelPicker, { sessionId: sessionId, modelDirectories: props.modelDirectories || getModelDirectories(), selection: editSel, onChange: setEditSel }) : null,
               React.createElement(
                 "div", { style: { display: "flex", gap: "8px", marginLeft: "auto" } },
@@ -1501,7 +1519,7 @@ import { countContentAfter, statOnlyUser } from "../other/helpers.js";
               if (isEditPending) writePending(sessionId, null);
               setEditing(false);
               setConfirming(true);
-            }, iconImg(ICONS.recall, "撤回"), "recall-key")
+            }, userActionIcon("recall"), "recall-key")
           )
         );
       }
@@ -1529,7 +1547,12 @@ import { countContentAfter, statOnlyUser } from "../other/helpers.js";
         "div", { style: rowStyle, "data-dsh-easyrewrite": "user", "data-preview-size": pSize, "data-time-hover-root": true },
         renderMessageAttachmentsCompat(pc, props, pSize),
         shouldRenderBubble ? React.createElement(
-          "div", { className: "dsh-easyrewrite-bubble", style: bubbleStyle, onClick: onBubbleClick, title: L.clickEdit },
+          "div", {
+            className: "dsh-easyrewrite-bubble",
+            style: rewriteOnClick() ? bubbleStyle : { ...bubbleStyle, cursor: "text", userSelect: "text" },
+            onClick: rewriteOnClick() ? onBubbleClick : undefined,
+            title: rewriteOnClick() ? L.clickEdit : undefined,
+          },
           text || L.emptyMsg
         ) : null,
         confirming
@@ -1702,12 +1725,13 @@ import { countContentAfter, statOnlyUser } from "../other/helpers.js";
                       } catch (eAt2) { log("warn", "attach", "直接撤回图形预览重建失败", { err: String(eAt2 && eAt2.message ? eAt2.message : eAt2) }); }
                       log("info", "recall", "pending set（确认关闭，直接待定）", { targetSeq: rSeq });
                     }
-                  }, iconImg(ICONS.recall, L.recall), "recall-key"),
+                  }, userActionIcon("recall"), "recall-key"),
               // 编辑键：rewrite 关闭时显示（与撤回键同时）
-              rewriteOnClick() ? null : actionButton("编辑", "编辑", function (e) {
+              rewriteOnClick() ? null : actionButton(L.clickEdit, L.clickEdit, function (e) {
                 e.stopPropagation();
-                enterEdit(e.currentTarget ? e.currentTarget.offsetWidth : 0);
-              }, iconImg(ICONS.edit, "编辑")),
+                const bubble = e.currentTarget?.closest?.('[data-dsh-easyrewrite="user"]')?.querySelector?.('.dsh-easyrewrite-bubble');
+                enterEdit(bubble?.offsetWidth || 0, bubble?.offsetHeight || 0);
+              }, userActionIcon("edit"), 'edit-key'),
               React.createElement(CopyButton, { text: text })
             )
       );

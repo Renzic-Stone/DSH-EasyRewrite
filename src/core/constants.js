@@ -81,7 +81,7 @@ export function showOriginalImages() {
 }
 
 export function rewriteOnClick() {
-  return getBool(SETTING_KEYS.rewriteOnClick, true);
+  return getBool(SETTING_KEYS.rewriteOnClick, false);
 }
 
 export function editOffShowRecall() {
