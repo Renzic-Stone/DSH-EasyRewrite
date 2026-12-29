@@ -1,6 +1,6 @@
 import * as Primitives from "@deepseek-ai/dsh-client-ui-primitives";
 import * as React from "react";
-import { IconCheckOutline, IconCopyOutline } from "./icons.js";
+import { IconCheckOutline, IconCopyOutline, ICONS } from "./icons.js";
 import { useUILocaleDict } from "./i18n.js";
 import { log } from "./log.js";
 import { messagePreviewSize } from "./constants.js";
@@ -488,6 +488,52 @@ import { handleAttachmentDragStart, handleAttachmentDragEnd } from "../features/
       });
     }
 
+    function userActionIconStyle(active) {
+      return {
+        display: "inline-flex",
+        alignItems: "center",
+        justifyContent: "center",
+        flex: "none",
+        boxSizing: "border-box",
+        width: "calc(28px + var(--dsh-content-font-delta, 0px))",
+        height: "calc(28px + var(--dsh-content-font-delta, 0px))",
+        padding: "6px",
+        margin: 0,
+        border: "none",
+        borderRadius: "var(--dsw-radius-sm, 8px)",
+        background: active ? "var(--dsw-alias-interactive-bg-hover, rgba(128,128,128,0.1))" : "transparent",
+        color: active ? "var(--dsw-alias-label-secondary)" : "var(--dsw-alias-label-tertiary)",
+        cursor: "pointer",
+        appearance: "none",
+        WebkitAppearance: "none",
+        WebkitTapHighlightColor: "transparent"
+      };
+    }
+
+    function userActionHover(e, active) {
+      e.currentTarget.style.background = active ? "var(--dsw-alias-interactive-bg-hover, rgba(128,128,128,0.1))" : "transparent";
+      e.currentTarget.style.color = active ? "var(--dsw-alias-label-secondary)" : "var(--dsw-alias-label-tertiary)";
+    }
+
+    function userActionIcon(name) {
+      if (name === "edit" && Primitives.IconEditOutlineRegular) {
+        return React.createElement(Primitives.IconEditOutlineRegular, { size: 16, className: "dbe-action-svg" });
+      }
+      var src = name === "edit" ? ICONS.edit : ICONS.recall;
+      return React.createElement("span", {
+        "data-dbe-action-icon": "mask",
+        "aria-hidden": "true",
+        style: {
+          display: "block", flex: "none", width: 16, height: 16,
+          backgroundColor: "currentColor",
+          WebkitMaskImage: "url(" + src + ")", maskImage: "url(" + src + ")",
+          WebkitMaskRepeat: "no-repeat", maskRepeat: "no-repeat",
+          WebkitMaskPosition: "center", maskPosition: "center",
+          WebkitMaskSize: "contain", maskSize: "contain"
+        }
+      });
+    }
+
     function actionTooltip(label, control) {
       return Primitives.Tooltip
         ? React.createElement(Primitives.Tooltip, { label, side: "bottom", portal: true, delayMs: 300 }, control)
@@ -495,26 +541,14 @@ import { handleAttachmentDragStart, handleAttachmentDragEnd } from "../features/
     }
 
     function actionButton(title, ariaLabel, onClick, children, dataAttr) {
-      var bs = 34;
       return actionTooltip(title, React.createElement("button", {
         type: "button",
         title: Primitives.Tooltip ? undefined : title,
         "aria-label": ariaLabel,
         "data-dsh-easyrewrite": dataAttr || undefined,
-        style: {
-          border: "none",
-          background: "transparent",
-          cursor: "pointer",
-          width: bs,
-          height: bs,
-          padding: 0,
-          borderRadius: "8px",
-          display: "inline-flex",
-          alignItems: "center",
-          justifyContent: "center"
-        },
-        onMouseEnter: function (e) { e.currentTarget.style.background = "var(--dsw-alias-interactive-bg-hover, rgba(128,128,128,0.1))"; },
-        onMouseLeave: function (e) { e.currentTarget.style.background = "transparent"; },
+        style: userActionIconStyle(false),
+        onMouseEnter: function (e) { userActionHover(e, true); },
+        onMouseLeave: function (e) { userActionHover(e, false); },
         onClick: onClick
       }, children));
     }
@@ -538,7 +572,7 @@ import { handleAttachmentDragStart, handleAttachmentDragEnd } from "../features/
      */
 
     /** 复制键：官方 IconCopyOutline16，点击复制消息原文（clipboard，带成功反馈）。
-     * 注意：复制键保持原始小尺寸（14px 图标），不随撤回/编辑的 1.3 倍放大。 */
+     * 与撤回/编辑统一为官方消息操作栏的 28×28 按钮与 16px currentColor 图标。 */
     function CopyButton({ text }) {
       var L = useUILocaleDict();
       var copyState = React.useState(false);
@@ -555,24 +589,13 @@ import { handleAttachmentDragStart, handleAttachmentDragEnd } from "../features/
         type: "button",
         title: Primitives.Tooltip ? undefined : label,
         "aria-label": L.copy,
-        style: {
-          border: "none",
-          background: "transparent",
-          cursor: "pointer",
-          width: 34,
-          height: 34,
-          padding: 0,
-          borderRadius: "8px",
-          display: "inline-flex",
-          alignItems: "center",
-          justifyContent: "center"
-        },
-        onMouseEnter: function (e) { e.currentTarget.style.background = "var(--dsw-alias-interactive-bg-hover, rgba(128,128,128,0.1))"; },
-        onMouseLeave: function (e) { e.currentTarget.style.background = "transparent"; },
+        style: userActionIconStyle(false),
+        onMouseEnter: function (e) { userActionHover(e, true); },
+        onMouseLeave: function (e) { userActionHover(e, false); },
         onClick: function (e) { e.stopPropagation(); copy(); }
       }, copied
-        ? React.createElement(IconCheckOutline, { size: 14 })
-        : React.createElement(IconCopyOutline, { size: 14 })));
+        ? React.createElement(IconCheckOutline, { size: 16 })
+        : React.createElement(IconCopyOutline, { size: 16 })));
     }
 
     /** clipboard API 不可用时的回退复制。 */
@@ -598,6 +621,7 @@ export {
   renderFileTypeIcon,
   iconImg,
   actionButton,
+  userActionIcon,
   pad2,
   formatClock,
   CopyButton,

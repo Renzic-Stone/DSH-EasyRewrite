@@ -1,5 +1,5 @@
 import * as React from "react";
-import { IconCheckOutline, IconChevronLeftOutline, IconChevronRightOutline, ICONS } from "../../core/icons.js";
+import { IconCheckOutline, IconChevronLeftOutline, IconChevronRightOutline } from "../../core/icons.js";
 import { useUILocaleDict } from "../../core/i18n.js";
 import { renderWithChatAndInputGate } from "../../core/hook-gates.js";
 import { log } from "../../core/log.js";
@@ -11,8 +11,8 @@ import {
   renderMessageAttachmentsCompat,
   FileCardView,
   renderFileTypeIcon,
-  iconImg,
   actionButton,
+  userActionIcon,
   pad2,
   formatClock,
   CopyButton
@@ -787,7 +787,7 @@ import { countContentAfter, statOnlyUser } from "../other/helpers.js";
         lineHeight: "calc(22px + var(--dsh-content-font-delta, 0px))",
         color: "var(--dsw-alias-label-primary, inherit)"
       };
-      var actionsStyle = { display: "flex", gap: "2px", alignItems: "center" };
+      var actionsStyle = { display: "flex", gap: "8px", alignItems: "center", height: "calc(28px + var(--dsh-content-font-delta, 0px))" };
 
       // 撤回待定且为本消息：按视觉模式显示（数据未变，仅显示层）
       var pendingMine = pending && pending.type === "recall" && pending.targetKey === myKey;
@@ -1519,7 +1519,7 @@ import { countContentAfter, statOnlyUser } from "../other/helpers.js";
               if (isEditPending) writePending(sessionId, null);
               setEditing(false);
               setConfirming(true);
-            }, iconImg(ICONS.recall, "撤回"), "recall-key")
+            }, userActionIcon("recall"), "recall-key")
           )
         );
       }
@@ -1725,13 +1725,13 @@ import { countContentAfter, statOnlyUser } from "../other/helpers.js";
                       } catch (eAt2) { log("warn", "attach", "直接撤回图形预览重建失败", { err: String(eAt2 && eAt2.message ? eAt2.message : eAt2) }); }
                       log("info", "recall", "pending set（确认关闭，直接待定）", { targetSeq: rSeq });
                     }
-                  }, iconImg(ICONS.recall, L.recall), "recall-key"),
+                  }, userActionIcon("recall"), "recall-key"),
               // 编辑键：rewrite 关闭时显示（与撤回键同时）
               rewriteOnClick() ? null : actionButton(L.clickEdit, L.clickEdit, function (e) {
                 e.stopPropagation();
                 const bubble = e.currentTarget?.closest?.('[data-dsh-easyrewrite="user"]')?.querySelector?.('.dsh-easyrewrite-bubble');
                 enterEdit(bubble?.offsetWidth || 0, bubble?.offsetHeight || 0);
-              }, iconImg(ICONS.edit, L.clickEdit), 'edit-key'),
+              }, userActionIcon("edit"), 'edit-key'),
               React.createElement(CopyButton, { text: text })
             )
       );

@@ -1,4 +1,5 @@
 import { FloatingPanel } from "../../core/floating-panel.js";
+import { ConfirmCapsule } from "../recall/capsule.js";
 import * as React from "react";
 import { IconChevronLeftOutline, IconChevronRightOutline } from "../../core/icons.js";
 import { useUILocaleDict } from "../../core/i18n.js";
@@ -444,46 +445,19 @@ import { stageOutgoingFiles, stageBottomDraftFiles } from "../bubble/attachments
             alignItems: "center",
             gap: "6px",
             flexWrap: "wrap",
-            padding: "5px 8px",
-            borderRadius: "16px",
+            padding: "0",
+            borderRadius: "18px",
             background: "var(--dsw-alias-bg-layer-2, Canvas)",
-            border: "1px solid var(--dsw-alias-border-l2, rgba(128,128,128,0.28))",
             fontSize: "12px",
-            color: "var(--dsw-alias-label-primary)",
+            color: "var(--dsw-alias-label-secondary)",
             whiteSpace: "normal", overflowWrap: "anywhere"
           }
         },
-          React.createElement("span", null, (L.pagerSwitchAsk || "切至 v{ver}？").replace("{ver}", formatVersionTag(pendingTargetIndex))),
-          React.createElement("button", {
-            type: "button",
-            style: {
-              appearance: "none",
-              border: "none",
-              background: "var(--dsw-static-deepseek-500, #4d6bfe)",
-              color: "#ffffff",
-              borderRadius: "999px",
-              padding: "1px 8px",
-              fontSize: "11px",
-              cursor: "pointer",
-              fontFamily: "inherit"
-            },
-            onClick: function () { executeGo(pendingTargetIndex); }
-          }, L.confirm || "确定"),
-          React.createElement("button", {
-            type: "button",
-            style: {
-              appearance: "none",
-              border: "1px solid var(--dsw-alias-border-l2, rgba(128,128,128,0.3))",
-              background: "transparent",
-              color: "var(--dsw-alias-label-secondary)",
-              borderRadius: "999px",
-              padding: "1px 8px",
-              fontSize: "11px",
-              cursor: "pointer",
-              fontFamily: "inherit"
-            },
-            onClick: function () { setPendingTargetIndex(null); }
-          }, L.cancel || "取消")
+          React.createElement(ConfirmCapsule, {
+            text: (L.pagerSwitchAsk || "切至 v{ver}？").replace("{ver}", formatVersionTag(pendingTargetIndex)),
+            onConfirm: function () { executeGo(pendingTargetIndex); },
+            onCancel: function () { setPendingTargetIndex(null); }
+          })
         ) : (isHistorical ? React.createElement("span", {
           "data-dsh-easyrewrite": "pager-historical-badge",
           style: {
